@@ -10,11 +10,13 @@ export function Dashboard() {
     const userId = user?.id;
     const username = user?.username;
     const email = user?.emailAddresses[0].emailAddress;
+
     React.useEffect(() => {
         if (userId) {
             syncUser(userId, username, email).then(console.log).catch(console.error);
         }
     }, []);
+
     return (
         <div className="flex flex-col items-center justify-center">
             <Uploader />
