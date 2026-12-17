@@ -11,16 +11,12 @@ export function parseResponse(response: string | null) {
   if (!response) {
     throw new Error("Response is null");
   }
-  const match = response.match(/```json\s*([\s\S]*?)\s*```/);
-  if (match && match[1]) {
-    const jsonString = match[1].trim();
-    try {
-      return JSON.parse(jsonString);
-    } catch (e) {
-      throw new Error("Failed to parse JSON: " + e);
-    }
+  const match = response.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  const pages: unknown = JSON.parse((match?.[1] ?? response).trim());
+  if (!Array.isArray(pages) || !pages.every((page) => typeof page?.text === "string")) {
+    throw new Error("Expected an array of pages with text");
   }
-  throw new Error("JSON array not found in the response.");
+  return pages;
 }
 //------------------- Technical Document ------------------- //
 
@@ -39,16 +35,10 @@ export async function streamPDF(pdf_id: string) {
     if (!response.ok || !response.body) {
       throw new Error(`Mathpix API error: ${response.statusText}`);
     }
-    const reader = response.body.getReader();
-    let text = "";
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) {
-        break;
-      }
-      text += new TextDecoder().decode(value);
-    }
+    // Decode once so a multibyte character can span network chunks.
+    const text = await response.text();
     const resObject = await structureFormatStringToArray(text);
+    if (!resObject.success) throw new Error("Document formatting failed");
     return parseResponse(resObject.response);
   } catch (error) {
     console.error("Error streaming PDF:", error);
